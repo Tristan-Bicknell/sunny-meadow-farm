@@ -86,7 +86,11 @@ D('autumn', 'Autumn tree', 6, s(8)); D('cart', 'Farm cart', 6, s(12)); D('campfi
 D('stall', 'Little stall', 10, s(18)); D('obelisk', 'Obelisk', 11, s(22)); D('fountain', 'Fountain', 12, s(35), 2, 2); D('waterwheel', 'Water wheel', 13, s(28)); D('giantberry', 'Giant strawberry', 13, s(24)); D('canoe', 'Canoe', 14, s(16)); D('anchorbuoy', 'Buoy', 14, s(14)); D('palm', 'Palm tree', 15, s(14)); D('giantdonut', 'Giant doughnut', 16, s(30)); D('watermelon', 'Giant watermelon', 17, s(30)); D('birthdaycake', 'Giant cake', 18, s(40)); D('heart', 'Love heart', 6, s(15));
 /* festival prizes: only won at the festival, never sold for real money, and every festival comes round again */
 for (const [id, n] of [['snowman', 'Snowman'], ['presents', 'Present'], ['blossom', 'Blossom tree'], ['maypole', 'Maypole'], ['jackolantern', 'Pumpkin lantern'], ['xmastree', 'Decorated tree'], ['candycane', 'Candy cane'], ['gingerbread', 'Gingerbread friend'], ['nutcracker', 'Nutcracker'], ['sled', 'Sledge']]) D(id, n, 99, s(12), 1, 1, { prize: 1 });
-['Rose Cottage', 'Bluebell House', 'Orange Cottage', 'Fern House', 'Lavender House', 'Candyfloss Cottage', 'Seaview House', 'Cherry House'].forEach((n, i) => D('house' + i, n, 3 + i * 2, c([120, 250, 450, 800, 1300, 1900, 2600, 3400][i]), 2, 2, { house: 1 }));
+/* houses: people = how many move in. was = the price before houses brought people, so old ones are paid back in full */
+['Rose Cottage', 'Bluebell House', 'Orange Cottage', 'Fern House', 'Lavender House', 'Candyfloss Cottage', 'Seaview House', 'Cherry House'].forEach((n, i) => D('house' + i, n, [3, 4, 6, 8, 10, 12, 14, 16][i], c([60, 150, 300, 550, 900, 1400, 2000, 2800][i]), 2, 2, { house: 1, people: [4, 5, 6, 7, 8, 10, 12, 14][i], was: [120, 250, 450, 800, 1300, 1900, 2600, 3400][i] }));
+/* how many people the town needs before each building can open */
+export const HOMEPOP = 4;
+for (const [t, n] of Object.entries({ barn: 8, dairy: 12, cakeshop: 18, sheepfield: 22, woolmill: 22, market: 28, station: 34, zoo: 40, festival: 46, hives: 50, harbour: 56, pizzeria: 64, tailor: 70, toyshop: 78, school: 86, balloon: 94, icecream: 94 })) BUILD[t].pop = n;
 /* pets wander round the farm */
 [['pug', 'Pug', 4, 20], ['bunny', 'Bunny', 6, 25], ['duck', 'Duckling', 9, 30]].forEach(([id, n, l, p]) => D('pet_' + id, n, l, s(p), 1, 1, { pet: id }));
 
@@ -94,6 +98,23 @@ export const ZOO = [['pig', 'Rosie the pig', 0, { carrot: 3 }], ['llama', 'Lulu 
 
 export const PEOPLE = [['Maya', 0], ['Poppy', 1], ['Omar', 2], ['Chef Rosa', 3], ['Farmer Jo', 4], ['Sam', 5], ['Granny Pearl', 6], ['Grandpa Alf', 7], ['Doctor Ivy', 8], ['Captain Finn', 9], ['Leo', 10], ['Hana', 11]];
 export const SAYS = ['Please could I have', 'I would love', 'Do you have', 'I am having a picnic. May I have', 'For my birthday tea I need', 'My cousins are visiting! I need', 'I am so hungry. Could I have', 'You have the best farm! I would like'];
+
+/* What people say when you stop for a chat. One list each, in the same order as PEOPLE */
+export const CHAT = [
+  ['I counted seven butterflies on the way here!', 'My favourite colour is purple. What is yours?', 'I am learning to skip backwards. It is tricky!'],
+  ['I painted a picture of your farm. It has a very big sun.', 'I like your boots. They look good for puddles.', 'Did you know a group of sheep is called a flock?'],
+  ['I run to the crossroads and back every morning.', 'I once ate four carrots in a row. Crunchy!', 'If you listen carefully, you can hear the sea.'],
+  ['I am always thinking about my next recipe.', 'The secret to good bread is waiting for it to rise.', 'A pinch of salt makes a cake taste sweeter. Funny, is it not?'],
+  ['You are looking after the farm so well. I am proud of you!', 'Slide your finger over ripe crops to pick them all at once.', 'My hat has been in my family for a hundred years.'],
+  ['I helped to build this road, you know.', 'Measure twice and cut once. That is my motto!', 'My hard hat is yellow so that everyone can see me.'],
+  ['When I was a girl, this was all trees.', 'Come and hear a story one day. I know hundreds.', 'I am knitting something. It might be a sock. It might not.'],
+  ['My moustache tickles when it is windy.', 'I used to drive a steam train. Choo choo!', 'A short nap after lunch keeps you young.'],
+  ['Remember to drink some water today.', 'Fresh air and a good laugh are the best medicine.', 'I put a bandage on a teddy this morning. He was very brave.'],
+  ['Ahoy! I am looking for buried treasure. Seen any?', 'I have sailed all round this island. Twice!', 'The stars help me find my way at night.'],
+  ['I am teaching the ducks to walk in a line.', 'I can say the alphabet backwards. Well, nearly!', 'Race you to the signpost! Oh, you win.'],
+  ['The flowers smell lovely today.', 'I am folding a paper bird. It takes twelve folds.', 'I say good morning to every animal I meet.']];
+/* Things people notice about the town: [building, line] */
+export const NOTICE = [['coop', 'The hens were clucking a song this morning.'], ['bakery', 'Mmm! I can smell warm bread from here.'], ['barn', 'One of the cows winked at me. I am sure of it.'], ['dairy', 'I had cheese on toast for breakfast. Delicious!'], ['cakeshop', 'I walked past the cake shop three times today. Just to look!'], ['sheepfield', 'The sheep look so fluffy. Like little clouds!'], ['woolmill', 'I love watching the mill go round and round.'], ['market', 'The market was busy today. Everyone loves your goods.'], ['station', 'I waved at the train and the driver waved back!'], ['zoo', 'I went to say hello to the animals in the park.'], ['festival', 'I cannot wait for the next festival!'], ['hives', 'The bees are busy. I counted ten of them.'], ['harbour', 'I saw a fish jump right out of the water!'], ['pizzeria', 'Pizza for tea tonight. Hooray!'], ['tailor', 'I would love a stripy jumper for winter.'], ['toyshop', 'Have you seen the toy trains? They really roll!'], ['school', 'I borrowed a book about dinosaurs from the library.'], ['balloon', 'I can see the balloon from my window.'], ['icecream', 'Sunny Island has the best ice cream in the world.']];
 
 /* One festival for each month. prize = decoration, wants = kinds of goods */
 export const FESTS = [['Snow Festival', 'snowman'], ['Friendship Festival', 'heart'], ['Lamb Festival', 'bunny'], ['Blossom Festival', 'blossom'], ['Maypole Festival', 'maypole'], ['Strawberry Festival', 'giantberry'], ['Seaside Festival', 'canoe'], ['Sunflower Festival', 'sunflower'], ['Harvest Festival', 'scarecrow'], ['Pumpkin Festival', 'jackolantern'], ['Lantern Festival', 'lantern'], ['Winter Festival', 'xmastree']];

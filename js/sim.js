@@ -1,5 +1,5 @@
 // The rules of the farm. No drawing here: every function takes the saved state S and the time in milliseconds, so a robot can test it.
-import { ITEMS, CROPS, BUILD, RECIPES, DECO, ZOO, PEOPLE, SAYS, FESTS, FESTEXTRA, XP, MAXLVL, MAP, START, landCost, FIELD_CAP, ORCH_CAP } from './data.js';
+import { ITEMS, CROPS, BUILD, RECIPES, DECO, ZOO, PEOPLE, SAYS, FESTS, FESTEXTRA, XP, MAXLVL, MAP, START, HOMEPOP, landCost, FIELD_CAP, ORCH_CAP } from './data.js';
 import { newLearn } from './learn.js';
 export const VERSION = 1;
 const rnd = Math.random, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)];
@@ -51,9 +51,12 @@ export function canBuyLand(S, c) { if (S.land.includes(c) || S.level < 5) return
 export const landLimit = S => Math.max(0, (S.level - 4) * 2);
 export function buyLand(S, c) { if (!canBuyLand(S, c) || landBought(S) >= landLimit(S) || S.coins < nextLandCost(S)) return false; S.coins -= nextLandCost(S); S.land.push(c); return true; }
 
+/* ---------- people: every house brings some, and bigger buildings need enough of them ---------- */
+export const houseOf = e => { const d = e.t.startsWith('d_') && DECO[e.t.slice(2)]; return d && d.house ? d : null; };
+export const people = S => S.ents.reduce((n, e) => n + (houseOf(e)?.people || 0), HOMEPOP);
 /* ---------- building ---------- */
 export function price(S, t) {
-  if (t.startsWith('d_')) { const d = DECO[t.slice(2)]; return d.stars ? { stars: d.stars } : { coins: d.coins }; }
+  if (t.startsWith('d_')) { const d = DECO[t.slice(2)]; if (d.house) return { coins: Math.round(d.coins * Math.pow(1.25, S.ents.filter(e => e.t === t).length) / 5) * 5 }; return d.stars ? { stars: d.stars } : { coins: d.coins }; }
   if (t === 'field') return { coins: Math.round(BUILD.field.cost * Math.pow(1.12, Math.max(0, S.ents.filter(e => e.t === 'field').length - 6))) };
   if (t === 'orchard') return { coins: Math.round(BUILD.orchard.cost * Math.pow(1.18, S.ents.filter(e => e.t === 'orchard').length)) };
   return { coins: BUILD[t].cost };
@@ -61,7 +64,7 @@ export function price(S, t) {
 export function canBuild(S, t) { // '' = yes, otherwise the reason
   const d = t.startsWith('d_') ? DECO[t.slice(2)] : null, b = d || BUILD[t];
   if (d?.prize && !S.trophies.includes(d.id)) return 'Win this at a festival'; if (!d?.prize && b.lvl > S.level) return `Level ${b.lvl}`;
-  if (!d) { const n = S.ents.filter(e => e.t === t).length; if (!b.many && n) return 'Built'; if (t === 'field' && n >= FIELD_CAP(S.level)) return 'More at the next level'; if (t === 'orchard' && n >= ORCH_CAP(S.level)) return 'More at the next level'; if (b.isle && !S.isle) return 'Fly to Sunny Island first'; }
+  if (!d) { const n = S.ents.filter(e => e.t === t).length; if (!b.many && n) return 'Built'; if (b.pop > people(S)) return `Needs ${b.pop} people`; if (t === 'field' && n >= FIELD_CAP(S.level)) return 'More at the next level'; if (t === 'orchard' && n >= ORCH_CAP(S.level)) return 'More at the next level'; if (b.isle && !S.isle) return 'Fly to Sunny Island first'; }
   if (d?.pet && S.pets.filter(p => p === d.pet).length >= 3) return 'You have three already';
   const p = price(S, t); if ((p.coins || 0) > S.coins) return 'coins'; if ((p.stars || 0) > S.stars) return 'stars'; return '';
 }
@@ -70,14 +73,14 @@ export function build(S, t, x, y, now) {
   if (b?.fixed) { if (!S.land.includes(b.chunk)) S.land.push(b.chunk); [x, y] = b.fixed; clearFor(S, t, x, y); } else if (!d?.pet && !fits(S, t, x, y)) return null;
   const p = price(S, t); S.coins -= p.coins || 0; S.stars -= p.stars || 0;
   if (d?.pet) { S.pets.push(d.pet); return { pet: d.pet }; }
-  const e = { id: S.next++, t, x, y }; if (b?.make) { e.q = []; e.slots = 3; } S.ents.push(e);
+  const e = { id: S.next++, t, x, y }; if (d?.house) e.paid = p.coins; if (b?.make) { e.q = []; e.slots = 3; } S.ents.push(e);
   if (t === 'market') S.stall = [null, null, null, null]; if (t === 'station') newTrain(S, now); if (t === 'harbour') newBoat(S, now); if (t === 'balloon') { S.isle = true; newBalloon(S, now); }
   if (t === 'festival') newFest(S, now); if (t === 'school') newProject(S, now); if (t === 'zoo') S.zoo.pig = { fed: 0 };
   return e;
 }
 function clearFor(S, t, x, y) { const [w, h] = sizeOf({ t }); for (const e of [...S.ents]) { const [a, b] = sizeOf(e); if (e.x < x + w && e.x + a > x && e.y < y + h && e.y + b > y) { S.ents.splice(S.ents.indexOf(e), 1); const s = spot(S, e.t); if (s) { [e.x, e.y] = s; } S.ents.push(e); } } }
 export function move(S, e, x, y) { if (BUILD[e.t]?.fixed || !fits(S, e.t, x, y, e)) return false; e.x = x; e.y = y; return true; }
-export function putAway(S, e) { const d = DECO[e.t.slice(2)]; if (!d) return false; S.ents.splice(S.ents.indexOf(e), 1); S.coins += d.coins || 0; S.stars += d.stars || 0; return true; }
+export function putAway(S, e) { const d = DECO[e.t.slice(2)]; if (!d) return false; S.ents.splice(S.ents.indexOf(e), 1); S.coins += e.paid ?? d.was ?? d.coins ?? 0; S.stars += d.stars || 0; return true; }
 
 /* ---------- crops ---------- */
 export const seedsFor = (S, e) => Object.values(CROPS).filter(c => c.plot === e.t && c.lvl <= S.level && (c.id !== 'coconut' || S.isle));
@@ -161,6 +164,7 @@ export function stickers(S) {
   const w = Object.values(S.learn.words || {}).filter(n => n >= 2).length, m = Object.values(S.learn.hist).reduce((s, h) => s + h[0], 0);
   for (const n of [5, 15, 30, 50, 75, 100, 130, 170]) T('Learning', 'w' + n, `${n} words mastered`, w >= n, 'word:' + n); for (const n of [10, 50, 100, 250, 500, 1000, 2000, 3000]) T('Learning', 'q' + n, `${n} right first time`, m >= n, 'quiz:' + n);
   for (const n of [1, 10, 50, 100, 250, 500, 1000]) T('Milestones', 'o' + n, `${n} order${n > 1 ? 's' : ''} sent`, S.sent >= n, 'i_star'); for (const n of [1, 5, 12, 24]) T('Milestones', 'f' + n, `${n} festival${n > 1 ? 's' : ''}`, (S.fests || 0) >= n, 'i_coin');
+  for (const n of [10, 25, 50, 75, 100]) T('Milestones', 'p' + n, `${n} people in town`, people(S) >= n, 'i_star');
   T('Milestones', 'top', 'Grand Festival', S.grand, 'i_star'); return out;
 }
 /* ---------- saves ---------- */

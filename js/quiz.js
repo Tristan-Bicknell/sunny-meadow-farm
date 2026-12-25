@@ -2,7 +2,7 @@
 import { nextQuestion, make, record, right, MATHS, isMaths, TOPICS } from './learn.js';
 import { dayOf } from './sim.js'; import * as A from './sound.js'; import { el, ic, art, layer, esc } from './dom.js';
 const YAY = ['Brilliant!', 'Well done!', 'Super!', 'You got it!', 'Fantastic!', 'Great thinking!', 'Hooray!'];
-const SPK = '<svg width="28" height="28" viewBox="0 0 24 24" fill="#3b2f24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8a5 5 0 010 8M18.5 5a9 9 0 010 14" fill="none" stroke="#3b2f24" stroke-width="2.2" stroke-linecap="round"/></svg>';
+export const SPK = '<svg width="28" height="28" viewBox="0 0 24 24" fill="#3b2f24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8a5 5 0 010 8M18.5 5a9 9 0 010 14" fill="none" stroke="#3b2f24" stroke-width="2.2" stroke-linecap="round"/></svg>';
 export function picture(p) {
   if (!p) return ''; const [k, a, b, c] = p;
   if (k === 'groups') return `<div class="grp">${Array.from({ length: a }, () => `<div ${a === 1 ? 'style="max-width:300px"' : ''}>${ic('i_' + c, a * b > 24 ? 22 : 26).repeat(b)}</div>`).join('')}</div>`;

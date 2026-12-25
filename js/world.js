@@ -31,7 +31,7 @@ export class World {
   look(x, y, fly = false) { const p = [(x - y) * TW / 2, (x + y) * TH / 2]; if (fly) this.fly = { x: p[0], y: p[1] }; else { this.cam.x = p[0]; this.cam.y = p[1]; } }
   toScreen(x, y) { return [((x - y) * TW / 2 - this.cam.x) * this.cam.z + this.w / 2, ((x + y) * TH / 2 - this.cam.y) * this.cam.z + this.h / 2]; }
   toTile(sx, sy) { const wx = (sx - this.w / 2) / this.cam.z + this.cam.x, wy = (sy - this.h / 2) / this.cam.z + this.cam.y; return [wy / TH + wx / TW, wy / TH - wx / TW]; }
-  setState(S) { this.S = S; this.walk = []; this.ground(); }
+  setState(S) { this.S = S; this.walk = []; this.chat = null; this.order = {}; this.ground(); }
 
   /* ---------- ground: painted once, repainted when land opens ---------- */
   ground() {
@@ -86,7 +86,7 @@ export class World {
     for (const w of this.wild) if (S.land.includes(G.chunkOf(w.x, w.y)) && !used.has(w.x * 100 + w.y)) put(w.x + w.y + 1, () => this.sprite(w.k, w.x + .5, w.y + .5));
     for (const w of this.woods) put(w.x + w.y, () => this.sprite(w.k, w.x, w.y));
     for (const e of S.ents) { if (this.ghost?.e === e) continue; const [w, h] = G.sizeOf(e), cx = e.x + w / 2, cy = e.y + h / 2; put(cx + cy, () => this.ent(e, cx, cy, w, now)); }
-    this.traffic(now, put); this.walkers(dt, put);
+    this.traffic(now, put); this.walkers(dt, put, now);
     if (this.parcel) { const p = this.parcel; put(p.x + p.y + 1.1, () => { const b = Math.abs(Math.sin(T * 3)) * 10; this.sprite('d_presents', p.x + .5, p.y + .5, { up: b, sc: 1.25, e: p }); this.bubble(p.x + .5, p.y + .5, 74 + b, null, '?', p); }); }
     L.sort((a, b) => a[0] - b[0]); for (const l of L) l[1]();
     // land for sale
@@ -94,6 +94,7 @@ export class World {
     if (!S.isle) { for (let i = 0; i < 9; i++) this.sprite('cloud', MAP.isle.x + 1 + (i % 3) * 5 + Math.sin(T * .2 + i) * .4, MAP.isle.y + 1 + Math.floor(i / 3) * 5, { sc: 1.7, up: 20, a: .93, e: { cloud: 1 } }); }
     // passing cloud shadows
     g.fillStyle = 'rgba(20,60,40,.07)'; for (let i = 0; i < 4; i++) { const wx = ((i * 1300 + T * 14) % 5200) - 2300, wy = 200 + i * 420, sx = (wx - this.cam.x) * z + this.w / 2, sy = (wy - this.cam.y) * z + this.h / 2; g.beginPath(); g.ellipse(sx, sy, 230 * z, 80 * z, 0, 0, 7); g.ellipse(sx + 150 * z, sy + 30 * z, 170 * z, 60 * z, 0, 0, 7); g.fill(); }
+    if (!this.ghost) this.greet();
     for (const e of S.ents) if (this.ghost?.e !== e) this.badge(e, now);
     if (this.ghost) this.drawGhost(); this.weather(dt); this.particles(dt); if (this.arrow) this.drawArrow();
   }
@@ -121,19 +122,28 @@ export class World {
     if (ba && S.balloon) { const o = place(S.balloon); if (o !== null) put(ba.x + ba.y + 3.2, () => this.sprite('balloon', ba.x + 1.5 + Math.abs(o) * .5, ba.y + 1.5, { up: Math.abs(o) * 40 + (o ? 0 : Math.sin(this.t * 1.2) * 3 + 4), e: ba })); }
     const sx = ((this.t * .35) % 60) - 12; put(200, () => 0); this.sprite('sailboat', sx, 44 + Math.sin(this.t * .1) * 2, { up: Math.sin(this.t) * 2 });
   }
-  walkers(dt, put) {
-    const S = this.S, homes = S.ents.filter(e => e.t.startsWith('d_house')).length, want = Math.min(14, 2 + homes + Math.floor(S.level / 4)); const D = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-    const ok = (x, y) => G.isRoad(x, y) && y < 32 && G.openTile(S, x, y) && !G.onIsle(x, y);
-    const list = [...Array.from({ length: want }, (_, i) => 'p' + (i % 8)), ...S.pets.map((p, i) => p)];
-    while (this.walk.length < list.length) this.walk.push({ x: 15, y: 13 + Math.floor(Math.random() * 14), d: 0, f: Math.random(), off: .25 + Math.random() * .5, rest: 0 }); this.walk.length = list.length;
+  walkers(dt, put, now) {
+    const S = this.S, homes = S.ents.filter(e => G.houseOf(e)).length, want = Math.min(12, 3 + homes); const D = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const ok = (x, y) => G.isRoad(x, y) && y < 32 && G.openTile(S, x, y) && !G.onIsle(x, y), order = {}; for (const o of S.orders) if (o.at <= now) order[o.who] = o;
+    // everyone with an order is out and about; others stroll too, and slip away only when nobody can see
+    const folk = this.walk.filter(a => a.who !== undefined), add = o => this.walk.push({ x: 15, y: 13 + Math.floor(Math.random() * 14), d: 0, f: Math.random(), off: .25 + Math.random() * .5, rest: 0, ...o });
+    for (const o of S.orders) if (!folk.some(a => a.who === o.who)) { add({ who: o.who }); folk.push(this.walk[this.walk.length - 1]); }
+    for (let w = 0; folk.length < want && w < 12; w++) if (!folk.some(a => a.who === w)) { add({ who: w }); folk.push(this.walk[this.walk.length - 1]); }
+    if (folk.length > want) { const i = this.walk.findIndex(a => a.who !== undefined && a !== this.chat && !S.orders.some(o => o.who === a.who) && ((p) => p[0] < -60 || p[1] < -60 || p[0] > this.w + 60 || p[1] > this.h + 90)(this.toScreen(a.x, a.y))); if (i >= 0) this.walk.splice(i, 1); }
+    const pets = this.walk.filter(a => a.pet).length; for (let i = pets; i < S.pets.length; i++) add({ pet: S.pets[i] });
     this.walk.forEach((a, i) => {
-      const k = list[i], pet = k[0] !== 'p' || k === 'pug'; if (a.rest > 0) a.rest -= dt; else { a.f += dt * (pet ? 1.1 : .5); if (a.f >= 1) { a.f = 0; a.x += D[a.d][0]; a.y += D[a.d][1]; let o = [0, 1, 2, 3].filter(d => ok(a.x + D[d][0], a.y + D[d][1])); const fwd = o.filter(d => d !== (a.d + 2) % 4); if (fwd.length) o = fwd; if (!o.length) { a.x = 15; a.y = 20; o = [0]; } a.d = o.includes(a.d) && Math.random() < .75 ? a.d : o[Math.floor(Math.random() * o.length)]; if (Math.random() < .08) a.rest = 1 + Math.random() * 3; } }
-      const [dx, dy] = D[a.d], x = a.x + (dx ? .5 + dx * a.f : a.off), y = a.y + (dy ? .5 + dy * a.f : a.off);
-      put(x + y + .4, () => pet ? this.sprite(k + '_' + a.d, x, y, { up: a.rest > 0 ? 0 : Math.abs(Math.sin(this.t * 9 + i)) * 5 }) : this.sprite(`walk${k.slice(1)}_${a.d}_${a.rest > 0 ? 0 : Math.floor((this.t * 7 + i) % 6)}`, x, y));
+      const pet = a.pet, still = a === this.chat; if (still) { /* stands still while you talk */ } else if (a.rest > 0) a.rest -= dt; else { a.f += dt * (pet ? 1.1 : .5); if (a.f >= 1) { a.f = 0; a.x += D[a.d][0]; a.y += D[a.d][1]; let o = [0, 1, 2, 3].filter(d => ok(a.x + D[d][0], a.y + D[d][1])); const fwd = o.filter(d => d !== (a.d + 2) % 4); if (fwd.length) o = fwd; if (!o.length) { a.x = 15; a.y = 20; o = [0]; } a.d = o.includes(a.d) && Math.random() < .75 ? a.d : o[Math.floor(Math.random() * o.length)]; if (Math.random() < .08) a.rest = 1 + Math.random() * 3; } }
+      const [dx, dy] = D[a.d], x = a.x + (dx ? .5 + dx * a.f : a.off), y = a.y + (dy ? .5 + dy * a.f : a.off); a.px = x; a.py = y;
+      put(x + y + .4, () => { if (pet) this.sprite(pet + '_' + a.d, x, y, { up: a.rest > 0 ? 0 : Math.abs(Math.sin(this.t * 9 + i)) * 5 }); else this.sprite(`walk${a.who}_${still ? 0 : a.d}_${a.rest > 0 || still ? 0 : Math.floor((this.t * 7 + i) % 6)}`, x, y); });
     });
+    this.order = order;
   }
-  bubble(x, y, up, icon, text, e, ring = null) {
-    const g = this.g, z = Math.max(.75, this.cam.z), [px, py0] = this.toScreen(x, y), py = py0 - up * this.cam.z + Math.sin(this.t * 2.5 + x) * 3, r = 23 * z; if (px < -40 || py < -40 || px > this.w + 40 || py > this.h + 60) return;
+  // drawn above the town so that a small finger can find people easily
+  greet() {
+    const z = this.cam.z; for (const a of this.walk) { if (a.px === undefined) continue; const [px, py] = this.toScreen(a.px, a.py); this.hits.push({ e: { walker: a }, round: 1, px, py: py - 22 * z, r: Math.max(18, 24 * z) }); const o = !this.editing && a.who !== undefined && this.order[a.who]; if (o) { const items = Object.keys(o.items), ready = G.canPay(this.S, o.items); this.bubble(a.px, a.py, 76, ready ? 'star' : items[Math.floor(this.t / 2.5) % items.length], '', { walker: a }, ready ? null : 0, .72); } }
+  }
+  bubble(x, y, up, icon, text, e, ring = null, size = 1) {
+    const g = this.g, z = Math.max(.75, this.cam.z) * size, [px, py0] = this.toScreen(x, y), py = py0 - up * this.cam.z + Math.sin(this.t * 2.5 + x) * 3, r = 23 * z; if (px < -40 || py < -40 || px > this.w + 40 || py > this.h + 60) return;
     g.fillStyle = 'rgba(30,50,30,.22)'; g.beginPath(); g.arc(px, py + 3, r + 1, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py, r, 0, 7); g.moveTo(px - 8 * z, py + r - 4 * z); g.lineTo(px, py + r + 9 * z); g.lineTo(px + 8 * z, py + r - 4 * z); g.fill();
     if (ring !== null) { g.strokeStyle = '#5cb548'; g.lineWidth = 4 * z; g.beginPath(); g.arc(px, py, r - 2 * z, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring); g.stroke(); } else { g.strokeStyle = '#ffc928'; g.lineWidth = 3.5 * z; g.beginPath(); g.arc(px, py, r - 1.5 * z, 0, 7); g.stroke(); }
     if (icon) { const s = ART['i_' + icon], q = r * 1.42; if (s) g.drawImage(s.im, s.x, s.y, s.w, s.h, px - q / 2, py - q / 2, q, q); } else { g.fillStyle = '#3f7fc4'; g.font = `700 ${28 * z}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, px, py + 2 * z); }
