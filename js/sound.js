@@ -1,0 +1,18 @@
+// Short sound effects, soft made-up music, and reading aloud.
+let ctx, vol, mus, on = true, music = true; const buf = {}; const F = ['tap', 'open', 'close', 'plant', 'harvest', 'collect', 'coin', 'good', 'oops', 'level', 'build', 'star', 'tile', 'send'];
+export function wake() { // browsers only allow sound after a touch
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  try { ctx = new C(); vol = ctx.createGain(); vol.gain.value = .5; vol.connect(ctx.destination); mus = ctx.createGain(); mus.gain.value = .11; mus.connect(ctx.destination); F.forEach(async f => { try { const b = await (await fetch('snd/' + f + '.wav')).arrayBuffer(); ctx.decodeAudioData(b, d => buf[f] = d, () => { }); } catch { } }); tune(); } catch { ctx = null; }
+}
+export function set(s, m) { on = s; music = m; }
+export function play(f, rate = 1) { if (!ctx || !on || !buf[f]) return; const s = ctx.createBufferSource(); s.buffer = buf[f]; s.playbackRate.value = rate; s.connect(vol); s.start(); }
+function note(f, t, len, type = 'triangle', g = 1) { const o = ctx.createOscillator(), a = ctx.createGain(); o.type = type; o.frequency.value = f; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + .015); a.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(a); a.connect(mus); o.start(t); o.stop(t + len + .05); }
+const hz = n => 261.63 * 2 ** (n / 12), CH = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], SC = [0, 2, 4, 7, 9, 12, 14, 16]; let bar = 0, last = 3;
+function tune() { let t = ctx.currentTime + .2; setInterval(() => { if (document.hidden || !music || ctx.state !== 'running') { t = Math.max(t, ctx.currentTime + .2); return; } while (t < ctx.currentTime + 1.2) { const c = CH[bar % 4], rest = bar % 16 >= 12; c.forEach((n, i) => note(hz(n - 12), t + i * .02, 2.4, 'sine', .55)); if (!rest) for (let i = 0; i < 8; i++) if (Math.random() < (i % 2 ? .35 : .7)) { last = Math.max(0, Math.min(7, last + Math.floor(Math.random() * 5) - 2)); note(hz(SC[last]), t + i * .32, .7, 'triangle', .5); } t += 2.56; bar++; } }, 400); }
+export function fanfare() { if (!ctx || !on) return; const t = ctx.currentTime; [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.type = 'triangle'; o.frequency.value = hz(n); a.gain.setValueAtTime(.16, t + i * .11); a.gain.exponentialRampToValueAtTime(.001, t + i * .11 + .45); o.connect(a); a.connect(ctx.destination); o.start(t + i * .11); o.stop(t + i * .11 + .5); }); }
+/* reading aloud: prefers a British English voice that is on the device */
+let voice = null; const S = window.speechSynthesis; const find = () => { try { const v = S.getVoices().filter(v => /^en/i.test(v.lang)); voice = v.find(x => /en[-_]GB/i.test(x.lang) && x.localService) || v.find(x => /en[-_]GB/i.test(x.lang)) || v.find(x => x.localService) || v[0] || null; } catch { } };
+if (S) { find(); try { S.addEventListener('voiceschanged', find); } catch { S.onvoiceschanged = find; } }
+export const canSpeak = () => !!voice;
+export function speak(t) { if (!S || !voice) return; try { S.cancel(); t = t.replace(/(\d+)\/(\d+)/g, (_, a, b) => `${a} over ${b}`).replace(/×/g, ' times ').replace(/÷/g, ' divided by ').replace(/−/g, ' take away ').replace(/\+/g, ' add ').replace(/= \?.*/g, ' equals what?').replace(/\?(?= =)/g, 'what').replace(/=/g, ' equals ').replace(/_+/g, ' blank '); const u = new SpeechSynthesisUtterance(t); u.voice = voice; u.lang = voice.lang; u.rate = .88; S.speak(u); } catch { } }
+export const hush = () => { try { S?.cancel(); } catch { } };
