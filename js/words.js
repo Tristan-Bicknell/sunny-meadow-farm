@@ -223,7 +223,83 @@ hospital|2|The ambulance drove to the ___.
 umbrella|2|Take an ___ because it is raining.
 ancient|2|The ___ castle is a thousand years old.
 journey|2|It was a long ___ to the seaside.
-lightning|2|We saw ___ and then heard thunder.`.split('\n').map(l => { const [w, t, s] = l.split('|'); return { w, t: +t, s }; });
+lightning|2|We saw ___ and then heard thunder.
+knife|0|Dad cut the bread with a ___.
+wrist|0|I wear my watch on my ___.
+thumb|0|You have four fingers and a ___ on each hand.
+lamb|0|A baby sheep is called a ___.
+comb|0|I use a ___ to make my hair neat.
+castle|0|The king and queen live in a ___.
+listen|0|Please ___ to the story.
+whistle|0|The referee blew the ___.
+ghost|0|The friendly ___ said boo!
+gnome|0|A garden ___ with a red hat sat by the pond.
+village|0|A ___ is smaller than a town.
+cabbage|0|The rabbit nibbled a green ___.
+fridge|0|Keep the milk cold in the ___.
+orange|0|Mix red and yellow to make ___.
+city|0|London is a big ___.
+donkey|0|The ___ has long ears and says hee-haw.
+valley|0|The river runs through the ___ between the hills.
+chimney|0|Smoke came out of the ___.
+pencil|0|I drew a picture with my ___.
+tunnel|0|The mole dug a ___ under the ground.
+world|0|A map of the ___ shows every country.
+laugh|0|Funny jokes make me ___.
+daughter|1|The farmer has a son and a ___.
+bought|1|We ___ some apples at the shop.
+cough|1|I had a cold and a bad ___.
+rough|1|Sandpaper feels ___, not smooth.
+couple|1|A ___ of things means two of them.
+breakfast|1|I eat toast for ___.
+feather|1|A ___ fell from the bird's wing.
+butterfly|1|The caterpillar turned into a ___.
+elephant|1|The ___ has a long trunk.
+dolphin|1|A ___ leaped out of the sea.
+alphabet|1|There are twenty-six letters in the ___.
+telephone|1|The ___ rang, so I said hello.
+giraffe|1|A ___ has a very long neck.
+penguin|1|A ___ is a bird that swims but cannot fly.
+crocodile|1|The ___ has lots of sharp teeth.
+triangle|1|A ___ has three sides.
+rectangle|1|A ___ has four sides and four right angles.
+thousand|1|Ten hundreds make one ___.
+hundred|1|Ten tens make one ___.
+forty|1|Four tens make ___.
+eighty|1|Eight tens make ___.
+twelve|1|There are ___ months in a year.
+January|1|The first month of the year is ___.
+Tuesday|1|The day after Monday is ___.
+Saturday|1|The day after Friday is ___.
+capture|1|The knights tried to ___ the castle.
+future|1|Nobody knows what will happen in the ___.
+vulture|1|A ___ is a large bird with a bald head.
+sculpture|1|The artist made a ___ out of clay.
+television|1|We watched a film on the ___.
+division|1|Sharing into equal groups is called ___.
+fraction|1|One half is a ___.
+direction|1|We walked in the wrong ___.
+collection|1|I have a ___ of shiny shells.
+headache|1|The loud noise gave me a ___.
+chorus|1|We all sang the ___ of the song.
+crystal|1|The ___ sparkled in the light.
+Egypt|1|There are pyramids in ___.
+symbol|1|The plus sign is a maths ___.
+nervous|1|I felt ___ before my first swimming lesson.
+decision|2|It was a hard ___, but I chose the red kite.
+explosion|2|The volcano erupted with a huge ___.
+collision|2|The dodgem cars had a noisy ___.
+confusion|2|There was ___ when both teams wore blue.
+competition|2|My pumpkin won the ___.
+subtraction|2|Taking away is also called ___.
+jealous|2|The cat was ___ of the new puppy.
+generous|2|It was ___ of her to share her sweets.
+obvious|2|The answer was ___, so everyone got it right.
+optician|2|The ___ tested my eyes.
+puncture|2|My bicycle tyre had a ___.
+leisure|2|We swim at the ___ centre.
+chalet|2|We stayed in a wooden ___ in the mountains.
+dictionary|2|Look up the word in a ___.`.split('\n').map(l => { const [w, t, s] = l.split('|'); return { w, t: +t, s }; });
 
 /* Sound-alikes: right word, wrong words, sentence, why */
 export const HOMO = `meat|meet|The butcher sells ___.|Meat has "eat" inside it.
