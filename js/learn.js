@@ -52,8 +52,9 @@ export const MATHS = {
 const words = t => WORDS.filter(w => w.t === t);
 const blank = s => s.replace('___', '_____');
 function gaps(r, w) { // hide the tricky middle: 2 letters next to each other
-  const i = ri(r, 1, Math.max(1, w.length - 3)); return [i, w.slice(i, i + 2)];
+  const n = Math.max(1, w.length - 3), at = Array.from({ length: n }, (_, k) => k + 1), hard = at.filter(i => TRICKY.test(w.slice(i, i + 2))), i = pick(r, hard.length && r() < .75 ? hard : at); return [i, w.slice(i, i + 2)];
 }
+const TRICKY = /ou|ei|ie|ea|eo|ui|ue|au|ai|oe|gh|ph|ch|sc|rh|qu|gu|ti|ci|si|ct|gn|mb|wr|dg|ht|(.)\1/;
 const LET = 'aeioutrnslcdhgmpbfywkv';
 const tiles = (r, w, extra) => shuffle(r, [...w.replace(/'/g, ''), ...Array.from({ length: extra }, () => LET[Math.floor(r() * LET.length)])]);
 const say = (w, s) => `${w}. ${s.replace('___', w)}. ${w}.`;
@@ -77,12 +78,18 @@ export function nextQuestion(L, level, r, { voice = true, bias = 0, only = null 
   L.n++; const o = openTopics(level, voice);
   let mathsTurn = only ? only === 'maths' : L.n % 2 === 1;
   const due = L.due.find(d => d.at <= L.n && (isMaths(d.t) ? o.m.includes(d.t) : o.s.includes(d.t)) && isMaths(d.t) === mathsTurn);
-  if (due) { L.due.splice(L.due.indexOf(due), 1); const q = make(due.t, tierOf(L, due.t, bias), r, due.w); q.again = 1; return q; }
+  if (due) { L.due.splice(L.due.indexOf(due), 1); const q = make(due.t, tierOf(L, due.t, bias), r, due.w); q.again = 1; q.step = due.k || 0; return q; }
   const list = mathsTurn ? o.m : o.s;
   // newer topics and topics with less practice come up more
   const wt = list.map(t => { const h = L.hist[t] || [0, 0]; return 1 + (level - TOPICS[t][1] < 2 ? 2.5 : 0) + (h[1] < 6 ? 1 : 0) + (h[1] >= 4 && h[0] / h[1] < .7 ? 1.5 : 0) - (t === L.last ? .8 : 0); });
   let x = r() * wt.reduce((a, b) => a + b, 0), i = 0; while (i < list.length - 1 && (x -= wt[i]) > 0) i++;
-  L.last = list[i]; return make(list[i], tierOf(L, list[i], bias), r);
+  L.last = list[i]; const t = tierOf(L, list[i], bias); return make(list[i], t, r, mathsTurn ? undefined : freshWord(L, list[i], t, r));
+}
+// a word she has not met lately. Words she has seen least, and ones she found tricky, come up more
+function freshWord(L, topic, tier, r) {
+  const all = { homo: HOMO, pre: PRE, suf: SUF }[topic] || WORDS.filter(o => o.t === tier || o.t === tier - 1), near = L.recent || []; let pool = all;
+  for (const n of [40, 20, 8]) { const p = all.filter(o => !near.slice(-n).includes(o.w)); if (p.length >= Math.min(12, all.length / 2)) { pool = p; break; } }
+  const wt = pool.map(o => (o.t !== undefined && o.t < tier ? .3 : 1) * (L.tricky[o.w] ? 2 : 1) / (1 + 2 * (L.seen?.[o.w] ?? L.words?.[o.w] ?? 0))); let x = r() * wt.reduce((a, b) => a + b, 0), i = 0; while (i < pool.length - 1 && (x -= wt[i]) > 0) i++; return pool[i].w;
 }
 function findWord(t, w) { return { homo: HOMO, pre: PRE, suf: SUF }[t]?.find(o => o.w === w) || WORDS.find(o => o.w === w); }
 export function make(topic, tier, r, word) { const q = TOPICS[topic][2](r, tier, word ? findWord(topic, word) : undefined); q.topic = topic; q.tier = tier; q.title ||= TOPICS[topic][0]; return q; }
@@ -92,7 +99,8 @@ export function record(L, q, firstTry, day) {
   const run = L.run[t] = firstTry ? Math.max(0, L.run[t] || 0) + 1 : Math.min(0, L.run[t] || 0) - 1;
   if (run >= 4 && (L.tier[t] ?? 0) < 2) { L.tier[t] = (L.tier[t] ?? 0) + 1; L.run[t] = 0; }
   if (run <= -2 && (L.tier[t] ?? 0) > 0) { L.tier[t]--; L.run[t] = 0; }
-  if (!firstTry) { L.due.push({ t, w: q.word, at: L.n + 4 }); if (L.due.length > 30) L.due.shift(); }
-  if (q.word) { if (!firstTry) L.tricky[q.word] = (L.tricky[q.word] || 0) + 1; else if (L.tricky[q.word]) { if (--L.tricky[q.word] <= 0) delete L.tricky[q.word]; } (L.words ||= {})[q.word] = (L.words[q.word] || 0) + (firstTry ? 1 : 0); }
+  if (!firstTry) { L.due.push({ t, w: q.word, at: L.n + 4 }); if (L.due.length > 60) L.due.shift(); }
+  else if (q.again && q.word && q.step < 2) L.due.push({ t, w: q.word, at: L.n + [16, 60][q.step], k: q.step + 1 }); // a missed word comes back soon, then later, then much later
+  if (q.word) { (L.recent ||= []).push(q.word); if (L.recent.length > 40) L.recent.shift(); (L.seen ||= {})[q.word] = (L.seen[q.word] ?? L.words?.[q.word] ?? 0) + 1; if (!firstTry) L.tricky[q.word] = (L.tricky[q.word] || 0) + 1; else if (L.tricky[q.word]) { if (--L.tricky[q.word] <= 0) delete L.tricky[q.word]; } (L.words ||= {})[q.word] = (L.words[q.word] || 0) + (firstTry ? 1 : 0); }
 }
 export const right = (q, a) => String(a).trim().toLowerCase() === q.answer.toLowerCase();

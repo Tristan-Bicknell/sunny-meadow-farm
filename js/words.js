@@ -1,4 +1,4 @@
-// Spelling material. Words marked in WORDS come from the statutory Years 3 and 4 list. Tier 0 = gentle, 1 = Year 3, 2 = trickier.
+// Spelling material. The first 107 WORDS come from the statutory Years 3 and 4 list; the rest follow the Year 2 to 4 spelling patterns. Tier 0 = gentle, 1 = Year 3, 2 = trickier.
 // Each line: word | tier | sentence with ___ where the word goes
 export const WORDS = `early|0|We woke up ___ to feed the hens.
 earth|0|The worm lives in the ___.
@@ -106,7 +106,124 @@ possession|2|My teddy is my favourite ___.
 reign|2|The queen had a long ___.
 separate|2|Keep the eggs in a ___ basket.
 although|2|We had ice cream, ___ it was cold.
-though|2|I like peas, even ___ they are green.`.split('\n').map(l => { const [w, t, s] = l.split('|'); return { w, t: +t, s }; });
+though|2|I like peas, even ___ they are green.
+people|0|Lots of ___ came to the market.
+because|0|I wore a hat ___ it was sunny.
+water|0|The plants need ___ to grow.
+money|0|She saved her ___ in a jar.
+sugar|0|The cake needs a spoonful of ___.
+climb|0|The cat can ___ the apple tree.
+clothes|0|Hang the wet ___ on the line.
+whole|0|He ate the ___ pie by himself.
+half|0|We ate ___ of the pizza each.
+every|0|I brush my teeth ___ morning.
+everybody|0|At the party, ___ danced.
+beautiful|0|The sunset was ___.
+pretty|0|What a ___ flower!
+parents|0|My ___ took me to the beach.
+Christmas|0|We put up a tree at ___.
+improve|0|If you practise, you will ___.
+move|0|Please ___ your chair closer.
+sure|0|Are you ___ the gate is shut?
+bridge|0|The train went over the ___.
+badge|0|I have a gold ___ on my coat.
+giant|0|The ___ pumpkin won first prize.
+knee|0|I bumped my ___ on the step.
+write|0|I will ___ a letter to Granny.
+wrong|0|We took the ___ path and got lost.
+table|0|Please put the plates on the ___.
+squirrel|0|A ___ hid its nuts in the tree.
+monkey|0|The ___ swung from branch to branch.
+honey|0|Bees make ___.
+station|0|The train stopped at the ___.
+treasure|0|The pirate found the buried ___.
+young|1|A lamb is a ___ sheep.
+touch|1|Do not ___ the hot pan.
+double|1|To ___ a number, times it by two.
+trouble|1|The naughty puppy got into ___.
+country|1|France is a ___.
+cousin|1|My ___ is my uncle's son.
+echo|1|I shouted in the cave and heard an ___.
+school|1|We learn to read at ___.
+stomach|1|My ___ rumbled because I was hungry.
+machine|1|The washing ___ is full of socks.
+chef|1|The ___ cooked us a tasty dinner.
+parachute|1|He jumped from the plane with a ___.
+science|1|In ___ we learned about magnets.
+scissors|1|Cut the paper with ___.
+muscle|1|Your heart is a strong ___.
+neighbour|1|Our ___ lives next door.
+weigh|1|Let us ___ the flour on the scales.
+sleigh|1|The reindeer pulled the ___.
+obey|1|A good dog will ___ its owner.
+gym|1|We do star jumps in the ___.
+myth|1|The story of the dragon is a ___.
+pyramid|1|A ___ has a point at the top.
+vegetable|1|A carrot is a ___.
+chocolate|1|I love ___ ice cream.
+February|1|The month after January is ___.
+Wednesday|1|The day after Tuesday is ___.
+pleasure|1|It is a ___ to meet you.
+furniture|1|Chairs and tables are ___.
+mixture|1|Stir the cake ___ in a bowl.
+nature|1|We went for a ___ walk in the woods.
+autumn|1|The leaves turn orange in ___.
+answered|1|She ___ the question correctly.
+character|2|Who is your favourite ___ in the story?
+chemist|2|We bought plasters at the ___.
+orchestra|2|My sister plays the violin in an ___.
+anchor|2|The ship dropped its ___ in the bay.
+architect|2|An ___ designs new buildings.
+brochure|2|The holiday ___ had pictures of the sea.
+moustache|2|Grandpa Alf has a curly ___.
+league|2|Our team is top of the football ___.
+tongue|2|The frog caught a fly with its ___.
+antique|2|The ___ clock is very old.
+unique|2|Every snowflake is ___.
+technique|2|The swimmer has a good ___.
+scene|2|The last ___ of the play was funny.
+scent|2|The roses have a lovely ___.
+crescent|2|The moon was a thin ___.
+fascinate|2|Dinosaurs ___ my brother.
+discipline|2|It takes ___ to practise every day.
+mystery|2|Who took the pie? It is a ___!
+oxygen|2|We breathe in ___ from the air.
+syrup|2|I like ___ on my pancakes.
+rhythm|2|Clap along to the ___ of the drum.
+courage|2|The knight showed great ___.
+encourage|2|Our cheers will ___ the runners.
+nourish|2|Good food will ___ your body.
+favour|2|Could you do me a ___, please?
+honour|2|It is an ___ to win the medal.
+temperature|2|The ___ dropped and it began to snow.
+signature|2|Write your ___ at the bottom of the letter.
+enclosure|2|The zebras live in a large ___.
+expression|2|He had a puzzled ___ on his face.
+permission|2|You need ___ to go on the trip.
+electrician|2|The ___ mended the lights.
+mathematician|2|A ___ loves working with numbers.
+imagination|2|Use your ___ to make up a story.
+decoration|2|We hung a paper ___ on the wall.
+celebration|2|There was a big ___ when we won.
+curious|2|The ___ kitten looked inside the box.
+serious|2|Stop laughing and be ___!
+enormous|2|An elephant is an ___ animal.
+humorous|2|The ___ poem made us laugh.
+delicious|2|This strawberry jam is ___.
+precious|2|The ring is made of ___ gold.
+necessary|2|It is ___ to wear a helmet.
+immediately|2|Come here ___!
+restaurant|2|We ate noodles at the ___.
+government|2|The ___ makes the laws of the country.
+environment|2|Recycling helps the ___.
+language|2|French is a ___.
+parliament|2|Laws are made in ___.
+skeleton|2|There are over two hundred bones in your ___.
+hospital|2|The ambulance drove to the ___.
+umbrella|2|Take an ___ because it is raining.
+ancient|2|The ___ castle is a thousand years old.
+journey|2|It was a long ___ to the seaside.
+lightning|2|We saw ___ and then heard thunder.`.split('\n').map(l => { const [w, t, s] = l.split('|'); return { w, t: +t, s }; });
 
 /* Sound-alikes: right word, wrong words, sentence, why */
 export const HOMO = `meat|meet|The butcher sells ___.|Meat has "eat" inside it.

@@ -162,7 +162,7 @@ export function stickers(S) {
   for (const b of Object.values(BUILD)) if (!b.many && b.id !== 'board') T('Buildings', b.id, b.name, S.ents.some(e => e.t === b.id), 'b_' + b.id);
   for (const z of ZOO) T('Animals', z[0], z[1], S.zoo[z[0]], 'a_' + z[0]); for (const [p, n] of [['bunny', 'Bunny'], ['duck', 'Duckling']]) T('Animals', 'p' + p, n, S.pets.includes(p), 'a_' + p);
   const w = Object.values(S.learn.words || {}).filter(n => n >= 2).length, m = Object.values(S.learn.hist).reduce((s, h) => s + h[0], 0);
-  for (const n of [5, 15, 30, 50, 75, 100, 130, 170]) T('Learning', 'w' + n, `${n} words mastered`, w >= n, 'word:' + n); for (const n of [10, 50, 100, 250, 500, 1000, 2000, 3000]) T('Learning', 'q' + n, `${n} right first time`, m >= n, 'quiz:' + n);
+  for (const n of [5, 15, 30, 50, 75, 100, 130, 170, 220, 270]) T('Learning', 'w' + n, `${n} words mastered`, w >= n, 'word:' + n); for (const n of [10, 50, 100, 250, 500, 1000, 2000, 3000]) T('Learning', 'q' + n, `${n} right first time`, m >= n, 'quiz:' + n);
   for (const n of [1, 10, 50, 100, 250, 500, 1000]) T('Milestones', 'o' + n, `${n} order${n > 1 ? 's' : ''} sent`, S.sent >= n, 'i_star'); for (const n of [1, 5, 12, 24]) T('Milestones', 'f' + n, `${n} festival${n > 1 ? 's' : ''}`, (S.fests || 0) >= n, 'i_coin');
   for (const n of [10, 25, 50, 75, 100]) T('Milestones', 'p' + n, `${n} people in town`, people(S) >= n, 'i_star');
   T('Milestones', 'top', 'Grand Festival', S.grand, 'i_star'); return out;
