@@ -1,5 +1,5 @@
 // The rules of the farm. No drawing here: every function takes the saved state S and the time in milliseconds, so a robot can test it.
-import { ITEMS, CROPS, BUILD, RECIPES, DECO, ZOO, PEOPLE, SAYS, FESTS, FESTEXTRA, XP, MAXLVL, MAP, START, HOMEPOP, landCost, FIELD_CAP, ORCH_CAP } from './data.js';
+import { ITEMS, CROPS, BUILD, RECIPES, DECO, ZOO, PEOPLE, SAYS, FESTS, FESTEXTRA, XP, MAXLVL, MAP, START, HOMEPOP, PATH, GOLD, MARKS, STARXP, landCost, FIELD_CAP, ORCH_CAP } from './data.js';
 import { newLearn } from './learn.js';
 export const VERSION = 1;
 const rnd = Math.random, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)];
@@ -73,7 +73,7 @@ export function build(S, t, x, y, now) {
   if (b?.fixed) { if (!S.land.includes(b.chunk)) S.land.push(b.chunk); [x, y] = b.fixed; clearFor(S, t, x, y); } else if (!d?.pet && !fits(S, t, x, y)) return null;
   const p = price(S, t); S.coins -= p.coins || 0; S.stars -= p.stars || 0;
   if (d?.pet) { S.pets.push(d.pet); return { pet: d.pet }; }
-  const e = { id: S.next++, t, x, y }; if (d?.house) e.paid = p.coins; if (b?.make) { e.q = []; e.slots = 3; } S.ents.push(e);
+  const e = { id: S.next++, t, x, y }; if (d?.house) e.paid = p.coins; else if (d) count(S, 'placed'); if (b?.make) { e.q = []; e.slots = 3; } S.ents.push(e);
   if (t === 'market') S.stall = [null, null, null, null]; if (t === 'station') newTrain(S, now); if (t === 'harbour') newBoat(S, now); if (t === 'balloon') { S.isle = true; newBalloon(S, now); }
   if (t === 'festival') newFest(S, now); if (t === 'school') newProject(S, now); if (t === 'zoo') S.zoo.pig = { fed: 0 };
   return e;
@@ -130,7 +130,7 @@ export function takeMoney(S, n, now) { const s = S.stall[n]; if (!s || now < s.e
 export const zooNext = S => ZOO.find(z => !S.zoo[z[0]]);
 export function adopt(S) { const z = zooNext(S); if (!z || S.coins < z[2]) return null; S.coins -= z[2]; S.zoo[z[0]] = { fed: 0 }; return z; }
 export const ZOOWAIT = 20 * 60000;
-export function feedZoo(S, id, now) { const z = ZOO.find(z => z[0] === id), a = S.zoo[id]; if (!a || now < a.fed + ZOOWAIT || !canPay(S, z[3])) return null; pay(S, z[3]); a.fed = now; a.n = (a.n || 0) + 1; S.stars += 1; return { up: gain(S, 6 + S.level * 2, now) }; }
+export function feedZoo(S, id, now) { const z = ZOO.find(z => z[0] === id), a = S.zoo[id]; if (!a || now < a.fed + ZOOWAIT || !canPay(S, z[3])) return null; pay(S, z[3]); a.fed = now; a.n = (a.n || 0) + 1; count(S, 'fed'); S.stars += 1; return { up: gain(S, 6 + S.level * 2, now) }; }
 
 /* ---------- festivals: one for each month, and they come round every year ---------- */
 const monthKey = now => { const d = new Date(now); return d.getFullYear() * 12 + d.getMonth(); };
@@ -144,7 +144,37 @@ export function festStart(S, now) { // all stalls filled: party! then a fresh ro
   const free = F.round <= pool.length; if (free) { if (DECO[prize]?.prize && !S.trophies.includes(prize)) S.trophies.push(prize); if (prize === 'bunny') { if (S.pets.length < 12) S.pets.push('bunny'); } else (S.box ||= {})[prize] = (S.box[prize] || 0) + 1; }
   F.w = load(S, 6, 1.6 + Math.min(1, F.round * .2), 0); return { coins, stars, prize: free ? prize : null, grand, up: gain(S, Math.round(v * .5), now) };
 }
-export function placeGift(S, id, x, y) { const t = 'd_' + id; if (!(S.box?.[id] > 0) || !fits(S, t, x, y)) return null; if (!--S.box[id]) delete S.box[id]; const e = { id: S.next++, t, x, y }; S.ents.push(e); return e; }
+export function placeGift(S, id, x, y) { const t = 'd_' + id; if (!(S.box?.[id] > 0) || !fits(S, t, x, y)) return null; if (!--S.box[id]) delete S.box[id]; count(S, 'placed'); const e = { id: S.next++, t, x, y }; S.ents.push(e); return e; }
+
+/* ---------- little goals: three at a time, never late, and any can be swapped ---------- */
+export const count = (S, k) => { S[k] = (S[k] || 0) + 1; };
+export const GOALLVL = 4;
+const GOALS = { // kind: [can she do it?, how many, what to count]
+  order: [() => true, () => ri(4, 8), S => S.sent],
+  make: [S => available(S).some(i => !CROPS[i]), 0, (S, g) => S.made[g.i] || 0],
+  pick: [() => true, 0, (S, g) => S.made[g.i] || 0],
+  trip: [S => has(S, 'station'), S => S.level < 14 ? 1 : 2, S => S.trips || 0],
+  feed: [S => has(S, 'zoo'), S => Math.min(4, 1 + Object.keys(S.zoo).length), S => S.fed || 0],
+  sell: [S => has(S, 'market'), () => ri(4, 8) * 2, S => S.sold],
+  chat: [() => true, () => 3, S => S.talks || 0],
+  deco: [S => S.stars >= 12, () => 2, S => S.placed || 0],
+  class: [S => has(S, 'school'), () => 1, S => S.projects || 0] };
+function newGoal(S, not = []) {
+  const ks = Object.keys(GOALS).filter(k => !not.includes(k) && GOALS[k][0](S)), k = pick(ks), g = { k }; if (k === 'make' || k === 'pick') { const a = available(S).filter(i => !CROPS[i] === (k === 'make')), late = a.filter(i => S.level - ITEMS[i].lvl < 5); g.i = pick(late.length && rnd() < .6 ? late : a); const t = (CROPS[g.i] || RECIPES[g.i]).secs; g.n = k === 'make' ? Math.max(2, Math.min(6, Math.round(1000 / t))) : 2 * Math.max(4, Math.min(10, Math.round(2000 / t))); } else g.n = GOALS[k][1](S);
+  g.base = GOALS[k][2](S, g); return g;
+}
+export function fillGoals(S) { S.goals = (S.goals || []).filter(g => GOALS[g?.k] && (!g.i || ITEMS[g.i])); while (S.level >= GOALLVL && S.goals.length < 3) S.goals.push(newGoal(S, S.goals.map(g => g.k))); }
+export const goalAt = (S, g) => Math.max(0, Math.min(g.n, GOALS[g.k][2](S, g) - g.base));
+export const goalPay = S => ({ coins: 20 + S.level * 10, stars: 3, xp: Math.round((XP[S.level] || STARXP) * .012) });
+export const swapGoal = (S, n) => { S.goals[n] = newGoal(S, S.goals.map(g => g.k)); };
+export function claimGoal(S, n, now) { const g = S.goals[n]; if (!g || goalAt(S, g) < g.n) return null; const p = goalPay(S); S.coins += p.coins; S.stars += p.stars; count(S, 'goalsDone'); swapGoal(S, n); return { ...p, up: gain(S, p.xp, now) }; }
+
+/* ---------- presents on the way through levels 11 to 19, then a town star every so often ---------- */
+export const pathDue = S => S.level < 11 ? 0 : S.level >= MAXLVL ? PATH.length * 3 : (S.level - 11) * 3 + MARKS.filter(m => S.xp >= XP[S.level] * m).length;
+export const starDue = S => S.level < MAXLVL ? 0 : Math.floor(S.xp / STARXP);
+const present = (S, id, out) => { if (!S.trophies.includes(id)) S.trophies.push(id); (S.box ||= {})[id] = (S.box[id] || 0) + 1; out.items.push(id); };
+export function takePath(S) { const out = { coins: 0, stars: 0, items: [] }; for (const due = pathDue(S); (S.path || 0) < due; S.path = (S.path || 0) + 1) { const n = S.path || 0, l = 11 + Math.floor(n / 3); if (n % 3 === 0) out.coins += l * 40; else if (n % 3 === 1) out.stars += 10; else present(S, PATH[Math.floor(n / 3)][0], out); } S.coins += out.coins; S.stars += out.stars; return out; }
+export function takeStar(S) { if ((S.tstar || 0) >= starDue(S)) return null; const out = { n: S.tstar = (S.tstar || 0) + 1, coins: 500, stars: 5, items: [] }; if (out.n <= GOLD.length) present(S, GOLD[out.n - 1][0], out); else { out.coins = 1500; out.stars = 15; } S.coins += out.coins; S.stars += out.stars; return out; }
 
 /* ---------- school project: a big class order, a bit at a time ---------- */
 export function newProject(S, now) { S.project = { w: load(S, 4, 3.5, 0), name: pick(['class picnic', 'bake sale', 'art show', 'science fair', 'sports day', 'school play', 'book week']) }; }
@@ -165,6 +195,7 @@ export function stickers(S) {
   for (const n of [5, 15, 30, 50, 75, 100, 130, 170, 220, 270]) T('Learning', 'w' + n, `${n} words mastered`, w >= n, 'word:' + n); for (const n of [10, 50, 100, 250, 500, 1000, 2000, 3000]) T('Learning', 'q' + n, `${n} right first time`, m >= n, 'quiz:' + n);
   for (const n of [1, 10, 50, 100, 250, 500, 1000]) T('Milestones', 'o' + n, `${n} order${n > 1 ? 's' : ''} sent`, S.sent >= n, 'i_star'); for (const n of [1, 5, 12, 24]) T('Milestones', 'f' + n, `${n} festival${n > 1 ? 's' : ''}`, (S.fests || 0) >= n, 'i_coin');
   for (const n of [10, 25, 50, 75, 100]) T('Milestones', 'p' + n, `${n} people in town`, people(S) >= n, 'i_star');
+  for (const n of [5, 25, 75, 150]) T('Milestones', 'g' + n, `${n} goals`, (S.goalsDone || 0) >= n, 'i_star'); for (const [id, n] of [...PATH, ...GOLD]) T('Presents', id, n, S.trophies.includes(id), 'd_' + id);
   T('Milestones', 'top', 'Grand Festival', S.grand, 'i_star'); return out;
 }
 /* ---------- saves ---------- */

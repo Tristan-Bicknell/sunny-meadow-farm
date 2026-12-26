@@ -3,7 +3,7 @@ import { BUILD, DECO, CROPS, MAP } from './data.js';
 import * as G from './sim.js';
 const TW = 96, TH = 48, HALF = .5; // one tile is 96x48 at zoom 1; pictures are stored at double size
 export const ART = {}; const SHEET = {};
-const SETS = ['build', 'pens', 'town', 'crop', 'land', 'animal', 'deco', 'icon', 'folk0', 'folk1', 'folk2', 'folk3'];
+const SETS = ['build', 'pens', 'town', 'crop', 'land', 'animal', 'deco', 'gift', 'icon', 'folk0', 'folk1', 'folk2', 'folk3'];
 // home wifi drops things, so every picture gets a few tries
 const again = async (f, n = 4) => { for (let i = 0; ; i++) try { return await f(i); } catch (e) { if (i >= n) throw e; await new Promise(r => setTimeout(r, 300 * 2 ** i)); } };
 const getJSON = u => again(async () => { const r = await fetch(u); if (!r.ok) throw 0; return r.json(); });
