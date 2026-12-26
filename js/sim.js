@@ -84,15 +84,15 @@ export function putAway(S, e) { const d = DECO[e.t.slice(2)]; if (!d) return fal
 
 /* ---------- crops ---------- */
 export const seedsFor = (S, e) => Object.values(CROPS).filter(c => c.plot === e.t && c.lvl <= S.level && (c.id !== 'coconut' || S.isle));
-export function plant(S, e, c, now) { const C = CROPS[c]; if (e.c || C.plot !== e.t || C.lvl > S.level || S.coins < C.cost) return false; S.coins -= C.cost; e.c = c; e.s = now; e.d = C.secs * 1000; return true; }
+export function plant(S, e, c, now) { const C = CROPS[c]; if (e.c || C.plot !== e.t || C.lvl > S.level || S.coins < C.cost) return false; S.coins -= C.cost; e.c = c; e.s = now; e.d = C.secs * 1000; cover(S, now); return true; }
 export const ripe = (e, now) => e.c && now >= e.s + e.d;
-export function harvest(S, e, now) { if (!ripe(e, now)) return null; const c = e.c, n = CROPS[c].n; add(S, c, n); const up = gain(S, Math.max(1, Math.round(ITEMS[c].v * n / 14)), now); delete e.c; delete e.s; delete e.d; return { c, n, up }; }
+export function harvest(S, e, now) { if (!ripe(e, now)) return null; const c = e.c, n = CROPS[c].n; add(S, c, n); const up = gain(S, Math.max(1, Math.round(ITEMS[c].v * n / 14)), now); delete e.c; delete e.s; delete e.d; cover(S, now); return { c, n, up }; }
 
 /* ---------- workshops and animals ---------- */
 export const recipesAt = (S, t) => Object.values(RECIPES).filter(r => r.at === t && r.lvl <= S.level);
-export function start(S, e, r, now) { const R = RECIPES[r]; if (!R || R.at !== e.t || R.lvl > S.level || e.q.length >= e.slots || !canPay(S, R.in)) return false; pay(S, R.in); const last = e.q[e.q.length - 1], pen = BUILD[e.t].pen, s = pen || !last ? now : Math.max(now, last.e); e.q.push({ r, s, e: s + R.secs * 1000 }); return true; }
+export function start(S, e, r, now) { const R = RECIPES[r]; if (!R || R.at !== e.t || R.lvl > S.level || e.q.length >= e.slots || !canPay(S, R.in)) return false; pay(S, R.in); const last = e.q[e.q.length - 1], pen = BUILD[e.t].pen, s = pen || !last ? now : Math.max(now, last.e); e.q.push({ r, s, e: s + R.secs * 1000 }); cover(S, now); return true; }
 export const done = (e, now) => (e.q || []).filter(j => now >= j.e);
-export function collect(S, e, now) { const d = done(e, now); if (!d.length) return null; e.q = e.q.filter(j => now < j.e); const got = {}; let xp = 0; for (const j of d) { const R = RECIPES[j.r]; add(S, j.r, R.n); got[j.r] = (got[j.r] || 0) + R.n; xp += Math.max(1, Math.round(ITEMS[j.r].v * R.n / 14)); } return { got, up: gain(S, xp, now) }; }
+export function collect(S, e, now) { const d = done(e, now); if (!d.length) return null; e.q = e.q.filter(j => now < j.e); const got = {}; let xp = 0; for (const j of d) { const R = RECIPES[j.r]; add(S, j.r, R.n); got[j.r] = (got[j.r] || 0) + R.n; xp += Math.max(1, Math.round(ITEMS[j.r].v * R.n / 14)); } const up = gain(S, xp, now); cover(S, now); return { got, up }; }
 export const slotCost = e => Math.round(BUILD[e.t].cost * (e.slots - 1) * .4 / 10) * 10;
 export function addSlot(S, e) { if (e.slots >= 6 || S.coins < slotCost(e)) return false; S.coins -= slotCost(e); e.slots++; return true; }
 export function hurry(S, e, now) { // finish the job in hand; later jobs in a workshop move up
@@ -103,14 +103,35 @@ export function hurry(S, e, now) { // finish the job in hand; later jobs in a wo
 /* ---------- orders from townsfolk ---------- */
 export const orderSlots = S => Math.min(6, 2 + Math.ceil(S.level / 2));
 const qtyFor = (S, i, scale = 1) => { const v = ITEMS[i].v, base = CROPS[i] ? 6 : v < 25 ? 3 : 2; return Math.max(1, Math.round(ri(Math.ceil(base / 2), base) * scale * (CROPS[i] ? 1 + S.level / 20 : 1))); };
-function wanted(S, kinds, scale, minV = 0) { const a = available(S).filter(i => ITEMS[i].v >= minV), out = {}; const w = a.map(i => 1 + (S.level - ITEMS[i].lvl < 3 ? 2 : 0) + (CROPS[i] ? 0 : 1)); for (let n = 0; n < kinds && n < a.length; n++) { let x = rnd() * w.reduce((p, q) => p + q, 0), k = 0; while (k < a.length - 1 && (x -= w[k]) > 0) k++; w[k] = 0; out[a[k]] = qtyFor(S, a[k], scale); } return out; }
-export function fillOrders(S, now) {
-  while (S.orders.length < orderSlots(S)) { let who; do who = ri(0, PEOPLE.length - 1); while (S.orders.some(o => o.who === who)); S.orders.push(mkOrder(S, who, now)); }
+/* everything the farm makes is wanted by somebody: an order, or a load, stall or class project that is open now */
+const loads = (S, now) => [...['train', 'boat', 'balloon'].filter(k => isHere(S, k, now)).map(k => [k, S[k].w.filter(c => !c.ok)]), ['festival', (S.fest?.w || []).filter(c => !c.ok)], ['school', (S.project?.w || []).filter(c => c.ok < c.q)]];
+export const wanters = (S, i, now) => [...S.orders.filter(o => o.items[i]).map(o => ({ who: o.who })), ...loads(S, now).filter(l => l[1].some(c => c.i === i)).map(l => ({ at: l[0] }))];
+export function unwanted(S, now, fresh = true) { // goods in the barn, on the way, or never made yet, that nobody is asking for
+  const busy = new Set(); for (const e of S.ents) { if (e.c) busy.add(e.c); for (const j of e.q || []) busy.add(j.r); }
+  const ask = new Set(S.orders.flatMap(o => Object.keys(o.items))); for (const l of loads(S, now)) for (const c of l[1]) ask.add(c.i);
+  const uses = i => { for (const k of Object.keys(RECIPES[i]?.in || {})) if (!into.has(k)) { into.add(k); uses(k); } }, into = new Set(); for (const i of ask) uses(i); // a crop is also wanted when it goes into something wanted
+  return available(S).filter(i => !ask.has(i) && !(CROPS[i] && into.has(i)) && (have(S, i) > 0 || busy.has(i) || (fresh && RECIPES[i] && !S.made[i])));
 }
-function mkOrder(S, who, at) { const items = S.sent === 0 && !S.orders.length ? { wheat: 4 } : wanted(S, S.level < 3 ? ri(1, 2) : ri(1, 3), 1), v = worth(items); return { id: S.next++, who, say: ri(0, SAYS.length - 1), items, coins: Math.round(v * 1.35 + 4), xp: Math.round(v * .5 + 4), at }; }
-export function deliver(S, o, now) { if (!canPay(S, o.items)) return null; pay(S, o.items); S.orders.splice(S.orders.indexOf(o), 1); S.coins += o.coins; S.sent++; const up = gain(S, o.xp, now); if (!up) S.orders.push(mkOrder(S, freeFace(S), now + 4000)); fillOrders(S, now); return { up }; }
+export const MOSTORDERS = S => Math.min(8, orderSlots(S) + 2);
+const untouched = (S, o) => Object.keys(o.items).every(i => !have(S, i) && !S.ents.some(e => e.c === i || (e.q || []).some(j => j.r === i)));
+export function cover(S, now) { // more townsfolk come along when something has nobody to want it
+  if (!S.sent) return; for (let u = unwanted(S, now); u.length && S.orders.length < MOSTORDERS(S); u = unwanted(S, now)) S.orders.push(mkOrder(S, freeFace(S), now, u));
+  for (let u = unwanted(S, now, false), n = 0; u.length && n < 40; u = unwanted(S, now, false), n++) { // the board is full
+    let k = S.orders.length - 1; while (k >= 0 && !untouched(S, S.orders[k])) k--; if (k >= 0) { S.orders.splice(k, 1, mkOrder(S, freeFace(S), now, u)); continue; } // change an order she has not started on
+    const i = u.find(i => have(S, i) > 0) || u[0], n = have(S, i), size = o => Object.keys(o.items).length, o = S.orders.filter(o => n || !canPay(S, o.items)).sort((a, b) => size(a) - size(b))[0]; if (!o) return; // or somebody asks for one thing more, never more than she has, so an order that was ready stays ready
+    o.items[i] = n ? Math.min(n, qtyFor(S, i)) : qtyFor(S, i); Object.assign(o, pays(o.items));
+  }
+}
+function wanted(S, kinds, scale, minV = 0, first = []) { const a = available(S).filter(i => ITEMS[i].v >= minV), out = {}; const w = a.map(i => first.includes(i) ? 1e6 : S.orders.some(o => o.items[i]) ? .3 : 1 + (S.level - ITEMS[i].lvl < 3 ? 2 : 0) + (CROPS[i] ? 0 : 1)); for (let n = 0; n < kinds && n < a.length; n++) { let x = rnd() * w.reduce((p, q) => p + q, 0), k = 0; while (k < a.length - 1 && (x -= w[k]) > 0) k++; w[k] = 0; out[a[k]] = qtyFor(S, a[k], scale); } return out; }
+export function fillOrders(S, now) {
+  while (S.orders.length < orderSlots(S)) { let who; do who = ri(0, PEOPLE.length - 1); while (S.orders.some(o => o.who === who)); S.orders.push(mkOrder(S, who, now, unwanted(S, now))); }
+  cover(S, now);
+}
+const pays = items => { const v = worth(items); return { coins: Math.round(v * 1.35 + 4), xp: Math.round(v * .5 + 4) }; };
+function mkOrder(S, who, at, first = []) { const items = S.sent === 0 && !S.orders.length ? { wheat: 4 } : wanted(S, Math.max(S.level < 3 ? ri(1, 2) : ri(1, 3), Math.min(first.length, S.level < 3 ? 2 : 3)), 1, 0, first); return { id: S.next++, who, say: ri(0, SAYS.length - 1), items, ...pays(items), at }; }
+export function deliver(S, o, now) { if (!canPay(S, o.items)) return null; pay(S, o.items); S.orders.splice(S.orders.indexOf(o), 1); S.coins += o.coins; S.sent++; const up = gain(S, o.xp, now); if (!up && S.orders.length < orderSlots(S)) S.orders.push(mkOrder(S, freeFace(S), now + 4000, unwanted(S, now))); fillOrders(S, now); return { up }; }
 const freeFace = S => { let w; do w = ri(0, PEOPLE.length - 1); while (S.orders.some(o => o.who === w)); return w; };
-export function skipOrder(S, o, now) { S.orders.splice(S.orders.indexOf(o), 1, mkOrder(S, freeFace(S), now + 20000)); }
+export function skipOrder(S, o, now) { S.orders.splice(S.orders.indexOf(o), 1, mkOrder(S, freeFace(S), now + 20000)); cover(S, now); }
 
 /* ---------- train, boat, balloon: loads of crates ---------- */
 const load = (S, n, scale, minV) => Object.entries(wanted(S, n, scale, minV)).map(([i, q]) => ({ i, q, ok: 0 }));
