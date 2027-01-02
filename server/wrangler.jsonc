@@ -1,0 +1,7 @@
+{
+  "name": "sunny-meadow-saves",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": false },
+  "d1_databases": [{ "binding": "DB", "database_name": "sunny-meadow-saves", "database_id": "00000000-0000-0000-0000-000000000000" }]
+}

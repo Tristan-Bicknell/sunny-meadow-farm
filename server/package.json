@@ -1,0 +1,7 @@
+{
+  "name": "sunny-meadow-saves",
+  "private": true,
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": { "bindings": { "DB": { "description": "Holds the saved farms. Leave the suggested name as it is." } } }
+}
